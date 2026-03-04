@@ -1,0 +1,79 @@
+---
+title: 'Root Endpoint'
+description: 'Welcome endpoint that confirms the API is accessible'
+---
+
+## GET /
+
+Returns a welcome message to confirm the API is running and accessible.
+
+### Authentication
+
+No authentication required - this is a public endpoint.
+
+### Request
+
+No parameters required.
+
+<CodeGroup>
+```bash cURL
+curl http://127.0.0.1:8000/
+```
+
+```javascript JavaScript
+fetch('http://127.0.0.1:8000/')
+  .then(response => response.json())
+  .then(data => console.log(data));
+```
+
+```python Python
+import requests
+
+response = requests.get("http://127.0.0.1:8000/")
+print(response.json())
+```
+</CodeGroup>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Welcome message from the API
+</ResponseField>
+
+#### Success Response (200 OK)
+
+```json
+{
+  "message": "Welcome to URL Shortener"
+}
+```
+
+## Use Cases
+
+<Accordion title="API Health Check">
+  Use this endpoint as a simple connectivity test to verify the API is accessible and responding to requests.
+  
+  Unlike `/health`, this endpoint does not check database connectivity - it only confirms the web server is running.
+</Accordion>
+
+<Accordion title="Service Discovery">
+  Useful for service discovery tools and load balancers to verify the API endpoint is reachable.
+</Accordion>
+
+## Related Endpoints
+
+- [Health Check](/api-reference/public/health) - Check both API and database connectivity
+
+## Implementation Details
+
+From `main.py:72-74`:
+
+```python
+@app.get("/")
+async def read_root():
+    return {"message": "Welcome to URL Shortener"}
+```
+
+<Note>
+  This endpoint does not interact with the database and returns immediately, making it very lightweight for connectivity checks.
+</Note>

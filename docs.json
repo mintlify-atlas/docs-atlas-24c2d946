@@ -59,6 +59,7 @@
           {
             "group": "Public Endpoints",
             "pages": [
+              "api-reference/public/root",
               "api-reference/public/create-url",
               "api-reference/public/login",
               "api-reference/public/redirect",
@@ -84,7 +85,8 @@
             "pages": [
               "api-reference/models/url-entry",
               "api-reference/models/login-entry",
-              "api-reference/models/reset-entry"
+              "api-reference/models/reset-entry",
+              "api-reference/models/url-stats"
             ]
           }
         ]
