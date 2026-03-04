@@ -1,0 +1,281 @@
+---
+title: 'API Reference Overview'
+description: 'Complete reference for the Short-URL REST API'
+---
+
+## Introduction
+
+The Short-URL API is a modern, asynchronous REST API built with **FastAPI** that provides URL shortening services with password protection, analytics tracking, and comprehensive URL management capabilities.
+
+<Note>
+The API is fully async and built on top of FastAPI, providing high performance and automatic OpenAPI documentation.
+</Note>
+
+## Base URL
+
+All API requests are made to your configured base URL:
+
+```
+{SURL_BASE}
+```
+
+This base URL is configured via the `SURL_BASE` environment variable and is used to construct short URLs.
+
+## API Design Principles
+
+<CardGroup cols={2}>
+  <Card title="RESTful Architecture" icon="diagram-project">
+    Standard HTTP methods (GET, POST, PATCH, DELETE) with intuitive endpoint naming
+  </Card>
+  <Card title="Asynchronous Processing" icon="bolt">
+    Built with FastAPI and Motor for high-performance async operations
+  </Card>
+  <Card title="MongoDB Backend" icon="database">
+    Uses MongoDB with async driver for scalable data storage
+  </Card>
+  <Card title="Type Safety" icon="shield-check">
+    Pydantic models ensure request/response validation
+  </Card>
+</CardGroup>
+
+## Authentication
+
+The API uses **Bearer Token Authentication** for protected endpoints.
+
+### Public Endpoints
+These endpoints do not require authentication:
+- `POST /create` - Create a new short URL
+- `POST /login` - Authenticate and receive access token
+- `GET /{url_code}` - Redirect to original URL
+- `GET /` - Welcome message
+- `GET /health` - Health check
+
+### Protected Endpoints
+These endpoints require a valid Bearer token in the `Authorization` header:
+- `POST /change_password` - Change URL password
+- `DELETE /delete` - Delete a short URL
+- `PATCH /pause` - Pause URL redirects
+- `PATCH /resume` - Resume URL redirects
+- `PATCH /reset_hits` - Reset hit counter
+- `PATCH /change_url` - Change redirect destination
+- `GET /details` - Get URL statistics and details
+- `GET /validate_token` - Validate access token
+- `GET /refresh_token` - Refresh access token
+
+<Warning>
+Access tokens are JWT-based and contain the URL ID. Only password-protected URLs can generate tokens.
+</Warning>
+
+## Response Format
+
+All API responses return JSON with a consistent structure.
+
+### Success Response
+```json
+{
+  "message": "Operation successful",
+  "short_url": "{SURL_BASE}/mycode",
+  "data": {...}
+}
+```
+
+### Error Response
+```json
+{
+  "detail": "Error description"
+}
+```
+
+## HTTP Status Codes
+
+The API uses standard HTTP status codes to indicate success or failure:
+
+| Status Code | Meaning | Usage |
+|-------------|---------|-------|
+| `200` | OK | Successful GET/PATCH request |
+| `201` | Created | URL successfully created |
+| `400` | Bad Request | Invalid input, blacklisted URL, invalid code/password format |
+| `401` | Unauthorized | Invalid credentials or authentication failure |
+| `403` | Forbidden | Missing or expired token |
+| `404` | Not Found | URL not found or database connection failed |
+| `409` | Conflict | URL code already exists |
+| `423` | Locked | URL redirect is temporarily paused |
+
+## Error Handling
+
+The API implements comprehensive error handling for common scenarios:
+
+<Accordion title="URL Code Validation Errors">
+- URL codes must be 3-20 characters (alphanumeric, hyphens, underscores)
+- Reserved keywords cannot be used as URL codes
+- Returns `400 Bad Request` with message: "Invalid URL code"
+</Accordion>
+
+<Accordion title="Password Validation Errors">
+- Passwords must be 0 (no password) or 3-20 characters
+- Returns `400 Bad Request` with message: "Password length must be 3..20"
+</Accordion>
+
+<Accordion title="URL Blacklist Errors">
+- URLs containing blacklisted domains are rejected
+- Returns `400 Bad Request` with message: "URL Blacklisted"
+</Accordion>
+
+<Accordion title="Duplicate URL Code">
+- URL codes must be unique
+- Returns `409 Conflict` with message: "URL code already exists"
+</Accordion>
+
+<Accordion title="Authentication Errors">
+- Invalid or missing credentials return `401 Unauthorized`
+- Expired or invalid tokens return `403 Forbidden`
+- Requests without required authentication return `403 Unauthorized`
+</Accordion>
+
+## Rate Limiting
+
+<Note>
+The API does not currently implement rate limiting at the application level. Consider implementing rate limiting at the infrastructure level (reverse proxy, API gateway) for production deployments.
+</Note>
+
+## Interactive Documentation
+
+FastAPI provides automatic interactive API documentation:
+
+<CardGroup cols={2}>
+  <Card title="Swagger UI" icon="book-open">
+    **Available at:** `/docs`
+    
+    Interactive API explorer with request/response examples and testing capabilities
+  </Card>
+  <Card title="ReDoc" icon="file-lines">
+    **Available at:** `/redoc`
+    
+    Clean, three-panel documentation with detailed schema information
+  </Card>
+</CardGroup>
+
+## API Endpoints Reference
+
+### URL Management
+
+<CardGroup cols={2}>
+  <Card title="Create Short URL" icon="plus" href="/api-reference/public/create-url">
+    `POST /create`
+    
+    Create a new short URL with optional password protection
+  </Card>
+  <Card title="Redirect" icon="arrow-up-right-from-square" href="/api-reference/public/redirect">
+    `GET /{url_code}`
+    
+    Redirect to the original URL and track analytics
+  </Card>
+  <Card title="Delete URL" icon="trash" href="/api-reference/protected/delete-url">
+    `DELETE /delete`
+    
+    Permanently delete a short URL and its statistics
+  </Card>
+  <Card title="Change Redirect URL" icon="pencil" href="/api-reference/protected/change-url">
+    `PATCH /change_url`
+    
+    Update the destination URL for an existing short code
+  </Card>
+</CardGroup>
+
+### Authentication
+
+<CardGroup cols={2}>
+  <Card title="Login" icon="right-to-bracket" href="/api-reference/public/login">
+    `POST /login`
+    
+    Authenticate with URL code and password to receive access token
+  </Card>
+  <Card title="Change Password" icon="key" href="/api-reference/protected/change-password">
+    `POST /change_password`
+    
+    Change the password for a protected URL
+  </Card>
+  <Card title="Validate Token" icon="circle-check" href="/api-reference/protected/validate-token">
+    `GET /validate_token`
+    
+    Verify if an access token is valid
+  </Card>
+  <Card title="Refresh Token" icon="arrows-rotate" href="/api-reference/protected/refresh-token">
+    `GET /refresh_token`
+    
+    Generate a new access token from an existing valid token
+  </Card>
+</CardGroup>
+
+### URL Control
+
+<CardGroup cols={2}>
+  <Card title="Pause Redirects" icon="pause" href="/api-reference/protected/pause-url">
+    `PATCH /pause`
+    
+    Temporarily disable redirects for a URL (returns 423 status)
+  </Card>
+  <Card title="Resume Redirects" icon="play" href="/api-reference/protected/resume-url">
+    `PATCH /resume`
+    
+    Re-enable redirects for a paused URL
+  </Card>
+  <Card title="Reset Hit Counter" icon="counter" href="/api-reference/protected/reset-hits">
+    `PATCH /reset_hits`
+    
+    Reset the analytics hit counter to zero
+  </Card>
+  <Card title="Get Details" icon="chart-line" href="/api-reference/protected/get-details">
+    `GET /details`
+    
+    Retrieve URL statistics and configuration details
+  </Card>
+</CardGroup>
+
+### System
+
+<CardGroup cols={2}>
+  <Card title="Health Check" icon="heart-pulse" href="/api-reference/public/health">
+    `GET /health`
+    
+    Verify database connectivity and API health
+  </Card>
+</CardGroup>
+
+## Getting Started
+
+To start using the Short-URL API:
+
+1. **Create a Short URL** - Use `POST /create` to create your first short URL
+2. **Test the Redirect** - Visit `{SURL_BASE}/{url_code}` to test the redirect
+3. **Add Password Protection** - Create URLs with passwords for management capabilities
+4. **Authenticate** - Use `POST /login` to get an access token
+5. **Manage URLs** - Use protected endpoints to pause, resume, update, or delete URLs
+6. **Track Analytics** - Use `GET /details` to view hit counts and URL statistics
+
+<Card title="Quick Start Guide" icon="rocket" href="/quickstart">
+  Follow our quickstart guide for detailed setup instructions and example requests
+</Card>
+
+## CORS Configuration
+
+The API supports Cross-Origin Resource Sharing (CORS) with configurable origins via the `ALLOWED_ORIGINS` environment variable. By default, all origins are allowed (`*`).
+
+## URL Code Restrictions
+
+URL codes have specific requirements and restrictions:
+
+- **Length:** 3-20 characters
+- **Allowed characters:** Alphanumeric (A-Z, a-z, 0-9), hyphens (-), underscores (_)
+- **Reserved keywords:** The following cannot be used as URL codes:
+  - `docs`, `redoc`, `create`, `login`, `delete`, `pause`, `resume`
+  - `details`, `refresh_token`, `change_password`, `reset_hits`
+  - `change_url`, `validate_token`, `health`
+
+## URL Blacklist
+
+The API supports URL blacklisting via the `URL_BLACKLIST` environment variable. URLs containing any blacklisted domain or pattern will be rejected with a `400 Bad Request` error.
+
+## Background Processing
+
+The API uses FastAPI's background tasks for non-blocking analytics updates. Hit counters are incremented asynchronously after redirects complete, ensuring fast redirect responses.

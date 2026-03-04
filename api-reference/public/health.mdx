@@ -1,0 +1,138 @@
+---
+title: 'Health Check'
+api: 'GET /health'
+---
+
+Check the health status of the API and verify database connectivity. This endpoint is useful for monitoring, uptime checks, and ensuring the service is operational.
+
+## Description
+
+The health check endpoint performs a database ping operation to verify that:
+- The API server is running
+- The MongoDB database connection is active
+- Database operations can be performed
+
+## Authentication
+
+No authentication required - this is a public endpoint.
+
+## Response
+
+<ResponseField name="message" type="string">
+  Status message indicating database health
+</ResponseField>
+
+## Status Codes
+
+- **200 OK** - API and database are healthy
+- **404 Not Found** - Database connection failed (includes error details)
+
+<Note>
+  The 404 status code is used instead of 503 for database failures. This is an implementation detail of the current API version.
+</Note>
+
+## Request Example
+
+<CodeGroup>
+```bash cURL
+curl -X GET https://api.example.com/health
+```
+
+```javascript JavaScript
+const response = await fetch('https://api.example.com/health');
+const health = await response.json();
+console.log(health.message);
+```
+
+```python Python
+import requests
+
+response = requests.get('https://api.example.com/health')
+if response.status_code == 200:
+    print('Service is healthy')
+else:
+    print('Service is down')
+```
+</CodeGroup>
+
+## Response Examples
+
+<CodeGroup>
+```json 200 Healthy
+{
+  "message": "Database is active"
+}
+```
+
+```json 404 Database Error
+{
+  "detail": "Database connection failed: connection timeout"
+}
+```
+</CodeGroup>
+
+## Implementation Details
+
+The health check uses MongoDB's `ping` command:
+
+```python
+await app.db.command("ping")
+```
+
+This command:
+- Tests the connection to the database
+- Verifies authentication (if required)
+- Returns quickly (typically less than 10ms)
+- Minimal resource usage
+
+## Monitoring Best Practices
+
+<Expandable title="Using for Uptime Monitoring">
+  Configure your monitoring service to:
+  - Poll the `/health` endpoint every 30-60 seconds
+  - Alert on non-200 status codes
+  - Alert on response times > 5 seconds
+  - Set timeout to 10 seconds
+  
+  Example uptime monitor configuration:
+  ```yaml
+  checks:
+    - name: Short URL API Health
+      url: https://api.example.com/health
+      interval: 60s
+      timeout: 10s
+      expect_status: 200
+      expect_body: "Database is active"
+  ```
+</Expandable>
+
+<Expandable title="Load Balancer Health Checks">
+  Configure your load balancer to use this endpoint:
+  - Health check path: `/health`
+  - Expected status: `200`
+  - Interval: 10-30 seconds
+  - Healthy threshold: 2 consecutive successes
+  - Unhealthy threshold: 3 consecutive failures
+</Expandable>
+
+## Database Connection
+
+The health check validates the connection to:
+- **Database:** `ShortURL`
+- **Collections:** `URLMap`, `URLStats`
+- **Connection:** Established during app startup via MongoDB Motor (async driver)
+
+<Warning>
+  A failed health check indicates database connectivity issues. Common causes include:
+  - MongoDB server is down
+  - Network connectivity problems
+  - Authentication failures
+  - Connection pool exhaustion
+  
+  Check the error message in the response `detail` field for specific failure information.
+</Warning>
+
+## Related Endpoints
+
+- `GET /` - Welcome message (minimal check, no database validation)
+- `GET /validate_token` - Check if an access token is valid

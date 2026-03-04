@@ -1,0 +1,67 @@
+---
+title: 'Pause URL'
+api: 'PATCH /pause'
+description: 'Temporarily disable redirects for a short URL'
+---
+
+This endpoint pauses a short URL by setting its `url_state` to `false`. While paused, the short URL will return a 423 (Locked) error instead of redirecting to the destination URL.
+
+<Warning>
+This endpoint requires authentication. Include a valid Bearer token in the Authorization header.
+</Warning>
+
+## Authentication
+
+This endpoint uses HTTPBearer security. Include the access token obtained from the `/login` endpoint:
+
+```
+Authorization: Bearer <access_token>
+```
+
+The URL code is automatically extracted from the authenticated token, so no additional parameters are required.
+
+## Response
+
+<ResponseField name="message" type="string">
+  Success message confirming the URL has been paused
+</ResponseField>
+
+## Status Codes
+
+- **200**: URL successfully paused
+- **404**: URL not found
+- **403**: Invalid or expired token
+
+## Behavior
+
+<Note>
+When a URL is paused:
+- The short URL will return HTTP 423 (Locked) with the message "Redirect temporarily paused"
+- Hit counts will not increment for paused URLs
+- The URL can be resumed at any time using the `/resume` endpoint
+</Note>
+
+<CodeGroup>
+```bash cURL
+curl -X PATCH https://api.example.com/pause \
+  -H "Authorization: Bearer <access_token>"
+```
+
+```json Response (200)
+{
+  "message": "myshorturl successfully paused"
+}
+```
+
+```json Error (404)
+{
+  "detail": "URL not found"
+}
+```
+
+```json Error (403)
+{
+  "detail": "Invalid or expired token"
+}
+```
+</CodeGroup>

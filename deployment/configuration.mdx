@@ -1,0 +1,303 @@
+---
+title: Configuration
+description: Configure your Short-URL API deployment with MongoDB, CORS, and performance settings
+---
+
+## Overview
+
+The Short-URL API requires configuration for database connections, CORS policies, authentication, and performance optimization. This guide covers all configuration aspects for deploying the API in development and production environments.
+
+## MongoDB Configuration
+
+### Database Connection
+
+The API uses MongoDB as its primary database with Motor (async driver). Configure the connection using the `MONGO_URI` environment variable:
+
+```python
+MONGO_URI=mongodb://localhost:27017
+```
+
+For production deployments, use MongoDB Atlas or a self-hosted MongoDB instance:
+
+```bash
+MONGO_URI=mongodb+srv://username:password@cluster.mongodb.net/?retryWrites=true&w=majority
+```
+
+<Note>
+The application connects to MongoDB during the FastAPI lifespan event and automatically creates required database indexes.
+</Note>
+
+### Database Structure
+
+The API uses a database named `ShortURL` with two collections:
+
+<ParamField path="URLMap" type="collection">
+  Stores URL mappings with short codes, passwords, and target URLs
+  - **Index**: `url_code` (unique)
+  - **Documents**: url_code, url_pass (hashed), url, _id
+</ParamField>
+
+<ParamField path="URLStats" type="collection">
+  Tracks URL statistics and state
+  - **Index**: `url_code` (unique)
+  - **Documents**: url_code, url_hits, url_created_at, url_state
+</ParamField>
+
+### Automatic Index Creation
+
+Indexes are created automatically on application startup (see `main.py:26-27`):
+
+```python
+await app.URLMap.create_index("url_code", unique=True)
+await app.URLStats.create_index("url_code", unique=True)
+```
+
+<Warning>
+Ensure your MongoDB user has permissions to create indexes, especially in production environments.
+</Warning>
+
+## CORS Configuration
+
+The API includes CORS middleware to control cross-origin requests.
+
+### Allowed Origins
+
+Configure allowed origins using the `ALLOWED_ORIGINS` environment variable:
+
+<CodeGroup>
+```bash Development
+# Allow all origins (development only)
+ALLOWED_ORIGINS=*
+```
+
+```bash Production
+# Restrict to specific domains
+ALLOWED_ORIGINS=https://example.com,https://app.example.com,https://admin.example.com
+```
+</CodeGroup>
+
+<Note>
+The `ALLOWED_ORIGINS` variable accepts a comma-separated list of domains. If not set, it defaults to `*` (allow all).
+</Note>
+
+### CORS Settings
+
+The API is configured with the following CORS settings (see `main.py:35-41`):
+
+- **allow_credentials**: `true` - Allows cookies and authentication headers
+- **allow_methods**: `["*"]` - Allows all HTTP methods
+- **allow_headers**: `["*"]` - Allows all headers
+
+<Warning>
+For production deployments, never use `ALLOWED_ORIGINS=*`. Always specify exact domain origins to prevent unauthorized access.
+</Warning>
+
+## Server Startup
+
+### Uvicorn Configuration
+
+Run the API using Uvicorn with recommended production settings:
+
+<CodeGroup>
+```bash Development
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+
+```bash Production
+uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4
+```
+</CodeGroup>
+
+### Worker Processes
+
+For production deployments, use multiple workers based on CPU cores:
+
+```bash
+# Formula: (2 x CPU cores) + 1
+uvicorn main:app --workers 4 --host 0.0.0.0 --port 8000
+```
+
+<Tip>
+Use `--workers 1` during development to simplify debugging. Increase workers in production for better concurrency.
+</Tip>
+
+## Health Check Endpoint
+
+The API provides a health check endpoint at `/health` for monitoring database connectivity.
+
+### Usage
+
+The health check pings the MongoDB database and returns status:
+
+```bash
+curl http://localhost:8000/health
+```
+
+**Success Response:**
+```json
+{
+  "message": "Database is active"
+}
+```
+
+**Failure Response:**
+```json
+{
+  "detail": "Database connection failed: <error message>"
+}
+```
+
+<Tip>
+Integrate the `/health` endpoint with your monitoring tools, load balancers, or orchestration platforms (Kubernetes, Docker Swarm) for automated health checks.
+</Tip>
+
+## Production Deployment Considerations
+
+### Security Checklist
+
+<AccordionGroup>
+<Accordion title="Environment Variables">
+  - Store all secrets in environment variables, never in code
+  - Use a secret management service (AWS Secrets Manager, Azure Key Vault, HashiCorp Vault)
+  - Rotate `SECRET_KEY` periodically
+  - Never commit `.env` files to version control
+</Accordion>
+
+<Accordion title="CORS Configuration">
+  - Set `ALLOWED_ORIGINS` to specific domains only
+  - Remove wildcard (`*`) origins in production
+  - Use HTTPS for all allowed origins
+  - Verify CORS settings before deployment
+</Accordion>
+
+<Accordion title="Database Security">
+  - Use strong MongoDB authentication credentials
+  - Enable MongoDB encryption at rest and in transit
+  - Use connection string with SSL/TLS (`ssl=true` parameter)
+  - Restrict database user permissions (no admin access)
+  - Enable MongoDB IP whitelist for your application servers
+</Accordion>
+
+<Accordion title="URL Blacklist">
+  - Configure `URL_BLACKLIST` to prevent malicious domains
+  - Include known phishing domains, malware sites, and spam sources
+  - Update the blacklist regularly
+  - Monitor for abuse patterns
+</Accordion>
+</AccordionGroup>
+
+### Performance Tuning
+
+#### 1. Database Optimization
+
+<ParamField path="Connection Pooling" type="optimization">
+  Motor (AsyncIOMotorClient) uses connection pooling by default. For high-traffic deployments, configure pool size:
+  
+  ```python
+  MONGO_URI=mongodb://localhost:27017/?maxPoolSize=50&minPoolSize=10
+  ```
+</ParamField>
+
+<ParamField path="Database Indexes" type="optimization">
+  Indexes on `url_code` are created automatically. Monitor index performance:
+  
+  ```javascript
+  // MongoDB shell
+  db.URLMap.getIndexes()
+  db.URLStats.getIndexes()
+  ```
+</ParamField>
+
+#### 2. Background Tasks
+
+The API uses FastAPI's `BackgroundTasks` for non-blocking hit tracking (see `main.py:238`):
+
+```python
+background_tasks.add_task(update_hits_sync, url_code)
+```
+
+<Note>
+Hit counting runs in the background to avoid blocking redirect responses. This improves redirect latency significantly.
+</Note>
+
+#### 3. Async Operations
+
+All database operations use async/await for optimal concurrency:
+
+```python
+entry = await app.URLMap.find_one({"url_code": url_code})
+await app.URLStats.update_one({"url_code": url_code}, {"$inc": {"url_hits": 1}})
+```
+
+<Tip>
+Async operations allow the API to handle thousands of concurrent requests without blocking.
+</Tip>
+
+### Monitoring and Logging
+
+#### Recommended Monitoring
+
+- Monitor `/health` endpoint status
+- Track response times for redirect endpoint (`/{url_code}`)
+- Monitor database connection pool usage
+- Set up alerts for 4xx/5xx error rates
+- Track MongoDB query performance
+
+#### Logging Configuration
+
+Uvicorn provides access logs by default. For production, configure structured logging:
+
+```bash
+uvicorn main:app --log-config logging.json --access-log
+```
+
+## Deployment Platforms
+
+### Docker Deployment
+
+Example Dockerfile:
+
+```dockerfile
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+EXPOSE 8000
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+### Cloud Platforms
+
+The API is compatible with:
+
+- **AWS**: Elastic Beanstalk, ECS, Lambda (with Mangum)
+- **Google Cloud**: Cloud Run, App Engine, GKE
+- **Azure**: App Service, Container Instances, AKS
+- **Heroku**: Direct deployment with Procfile
+- **Railway**: One-click deployment
+
+<Tip>
+For serverless deployments (AWS Lambda), use Mangum adapter to wrap the FastAPI app.
+</Tip>
+
+## Base URL Configuration
+
+Set the base URL for generated short links using `SURL_BASE`:
+
+```bash
+SURL_BASE=https://short.example.com
+```
+
+This affects the `short_url` returned by the `/create` endpoint (see `main.py:91`):
+
+```json
+{
+  "message": "URL created",
+  "short_url": "https://short.example.com/abc123"
+}
+```
+
+<Warning>
+Ensure `SURL_BASE` matches your actual domain to avoid broken short links.
+</Warning>

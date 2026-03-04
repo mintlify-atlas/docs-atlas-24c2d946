@@ -1,0 +1,85 @@
+---
+title: 'Refresh Token'
+api: 'GET /refresh_token'
+description: 'Generate a new access token using a valid existing token'
+---
+
+This endpoint allows you to obtain a new access token without re-authenticating with your password. You must provide a valid (but possibly soon-to-expire) Bearer token.
+
+<Warning>
+This endpoint requires authentication. Include a valid Bearer token in the Authorization header.
+</Warning>
+
+## Authentication
+
+This endpoint uses HTTPBearer security. Include the access token you want to refresh:
+
+```
+Authorization: Bearer <access_token>
+```
+
+## Response
+
+<ResponseField name="access_token" type="string">
+  The newly generated access token (JWT)
+</ResponseField>
+
+<ResponseField name="token_type" type="string">
+  The token type, always "bearer"
+</ResponseField>
+
+## Status Codes
+
+- **200**: New token generated successfully
+- **404**: Invalid or expired token (cannot refresh)
+- **403**: Invalid or expired token
+
+## Requirements
+
+<Note>
+This endpoint only works for protected short URLs (URLs created with a password). The following conditions must be met:
+- The Bearer token must be valid and not expired
+- The URL associated with the token must exist
+- The URL must have a password set (password-protected URLs only)
+</Note>
+
+## How It Works
+
+1. Validates the provided Bearer token
+2. Retrieves the URL code from the token
+3. Verifies the URL exists and has a password
+4. Generates a new access token with a fresh expiration time
+5. Returns the new token
+
+<CodeGroup>
+```bash cURL
+curl -X GET https://api.example.com/refresh_token \
+  -H "Authorization: Bearer <access_token>"
+```
+
+```json Response (200)
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "bearer"
+}
+```
+
+```json Error (404)
+{
+  "detail": "Invalid or expired token"
+}
+```
+
+```json Error (403)
+{
+  "detail": "Invalid or expired token"
+}
+```
+</CodeGroup>
+
+## Token Lifecycle
+
+- Tokens expire after a configured period (default: 5 minutes)
+- Use this endpoint to refresh before expiration
+- The new token will have a fresh expiration time
+- You can use the new token for all authenticated endpoints

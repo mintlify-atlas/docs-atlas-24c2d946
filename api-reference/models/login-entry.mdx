@@ -1,0 +1,107 @@
+---
+title: 'LoginEntry'
+description: 'Request model for authenticating to manage a short URL'
+---
+
+## Overview
+
+The `LoginEntry` model is used to authenticate and gain access to manage a specific short URL. When a short URL is password-protected, you must provide valid credentials to perform management operations.
+
+## When to Use
+
+This model is used in:
+- **POST /login** - Authenticate and receive an access token for managing a short URL
+
+## Schema Definition
+
+<ParamField path="url_code" type="string" required>
+  The short code of the URL you want to manage.
+  
+  This should match the `url_code` used when creating the short URL.
+  
+  <Tip>This is the same code that appears in your shortened URL path</Tip>
+</ParamField>
+
+<ParamField path="url_pass" type="string" required>
+  The password that was set when creating the short URL.
+  
+  <Warning>This field is required even if the URL was created without a password (use empty string)</Warning>
+  
+  **Authentication:**
+  - Must match the password set during URL creation
+  - Used to generate a JWT access token for subsequent management operations
+  - Tokens expire after a set duration (check API response for expiration)
+</ParamField>
+
+## Example JSON
+
+<CodeGroup>
+```json Password-Protected URL
+{
+  "url_code": "my-link",
+  "url_pass": "secret123"
+}
+```
+
+```json No Password
+{
+  "url_code": "public-link",
+  "url_pass": ""
+}
+```
+</CodeGroup>
+
+## Authentication Flow
+
+<Note>
+The login endpoint returns a JWT access token that must be included in the Authorization header for protected management endpoints.
+</Note>
+
+<Accordion title="Step-by-Step Authentication">
+  1. **Login Request** - Send POST to `/login` with `LoginEntry` credentials
+  2. **Receive Token** - API responds with access token and expiration time
+  3. **Use Token** - Include token in `Authorization: Bearer <token>` header
+  4. **Token Expiry** - Use `/refresh_token` endpoint to get a new token before expiration
+  5. **Manage URL** - Perform operations like delete, pause, change password, etc.
+</Accordion>
+
+## Response
+
+Successful authentication returns:
+
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "bearer",
+  "expires_in": 3600
+}
+```
+
+<Tip>
+Store the access token securely and reuse it for multiple management operations until it expires
+</Tip>
+
+## Error Cases
+
+<Warning>
+**Common Authentication Errors:**
+- **404 Not Found** - The `url_code` doesn't exist
+- **401 Unauthorized** - Incorrect `url_pass` provided
+- **400 Bad Request** - Missing required fields
+</Warning>
+
+## Security Considerations
+
+<Accordion title="Best Practices">
+  - Never log or expose the `url_pass` in client-side code
+  - Use HTTPS for all login requests to prevent password interception
+  - Store access tokens securely (e.g., HTTP-only cookies, secure storage)
+  - Implement token refresh logic before expiration
+  - Clear tokens on logout
+</Accordion>
+
+## Related Endpoints
+
+- [Login](/api-reference/public/login) - Authenticate with this model
+- [Refresh Token](/api-reference/protected/refresh-token) - Extend your session
+- [Validate Token](/api-reference/protected/validate-token) - Check if your token is still valid

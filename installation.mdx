@@ -1,0 +1,471 @@
+---
+title: Installation
+description: Complete installation guide for the Short-URL API
+---
+
+## Prerequisites
+
+Before installing Short-URL, ensure you have the following installed on your system:
+
+### Required Software
+
+<CardGroup cols={2}>
+  <Card title="Python 3.11+" icon="python">
+    Short-URL requires Python 3.11 or higher. Check your version with `python --version`
+  </Card>
+  
+  <Card title="MongoDB" icon="database">
+    MongoDB 4.0 or higher (local installation or MongoDB Atlas)
+  </Card>
+  
+  <Card title="pip" icon="box">
+    Python package manager (usually included with Python)
+  </Card>
+  
+  <Card title="Git" icon="git">
+    For cloning the repository
+  </Card>
+</CardGroup>
+
+### Check Your Python Version
+
+```bash
+python --version
+# or
+python3 --version
+```
+
+You should see output like `Python 3.11.0` or higher.
+
+<Warning>
+Python 3.10 and below are not supported due to dependency requirements.
+</Warning>
+
+## Installation Methods
+
+<Tabs>
+  <Tab title="Standard Installation">
+    <Steps>
+      <Step title="Clone the Repository">
+        ```bash
+        git clone https://github.com/tanmandal/Short-URL.git
+        cd Short-URL
+        ```
+      </Step>
+      
+      <Step title="Install Dependencies">
+        Install all required packages from requirements.txt:
+        
+        ```bash
+        pip install -r requirements.txt
+        ```
+        
+        This will install:
+        - **fastapi** (0.119.0) - Web framework
+        - **motor** (3.7.1) - Async MongoDB driver
+        - **pymongo** (4.15.3) - MongoDB Python driver
+        - **pydantic** (2.12.2) - Data validation
+        - **python-jose** (3.5.0) - JWT token handling
+        - **passlib** (1.7.4) - Password hashing
+        - **uvicorn** (0.37.0) - ASGI server
+        - **python-dotenv** (1.1.1) - Environment variable management
+        - And other dependencies
+      </Step>
+      
+      <Step title="Verify Installation">
+        Check that FastAPI is installed correctly:
+        
+        ```bash
+        python -c "import fastapi; print(fastapi.__version__)"
+        ```
+        
+        Expected output: `0.119.0`
+      </Step>
+    </Steps>
+  </Tab>
+  
+  <Tab title="Virtual Environment (Recommended)">
+    <Steps>
+      <Step title="Create Virtual Environment">
+        ```bash
+        python -m venv venv
+        ```
+      </Step>
+      
+      <Step title="Activate Virtual Environment">
+        <CodeGroup>
+          ```bash Linux/macOS
+          source venv/bin/activate
+          ```
+          
+          ```bash Windows (CMD)
+          venv\Scripts\activate.bat
+          ```
+          
+          ```bash Windows (PowerShell)
+          venv\Scripts\Activate.ps1
+          ```
+        </CodeGroup>
+      </Step>
+      
+      <Step title="Clone and Install">
+        ```bash
+        git clone https://github.com/tanmandal/Short-URL.git
+        cd Short-URL
+        pip install -r requirements.txt
+        ```
+      </Step>
+    </Steps>
+    
+    <Tip>
+    Using a virtual environment isolates your project dependencies and prevents conflicts with system packages.
+    </Tip>
+  </Tab>
+</Tabs>
+
+## MongoDB Setup
+
+<Tabs>
+  <Tab title="Local MongoDB">
+    ### Install MongoDB Locally
+    
+    <CodeGroup>
+      ```bash Ubuntu/Debian
+      sudo apt-get install mongodb
+      sudo systemctl start mongodb
+      sudo systemctl enable mongodb
+      ```
+      
+      ```bash macOS (Homebrew)
+      brew tap mongodb/brew
+      brew install mongodb-community
+      brew services start mongodb-community
+      ```
+      
+      ```bash Windows
+      # Download installer from mongodb.com
+      # Follow the installation wizard
+      # MongoDB will start as a Windows service
+      ```
+    </CodeGroup>
+    
+    ### Verify MongoDB is Running
+    
+    ```bash
+    mongosh --eval "db.adminCommand('ping')"
+    ```
+    
+    Expected output should include `{ ok: 1 }`
+  </Tab>
+  
+  <Tab title="MongoDB Atlas (Cloud)">
+    ### Set Up MongoDB Atlas
+    
+    <Steps>
+      <Step title="Create Account">
+        1. Go to [mongodb.com/cloud/atlas](https://www.mongodb.com/cloud/atlas)
+        2. Sign up for a free account
+        3. Create a new cluster (free tier available)
+      </Step>
+      
+      <Step title="Configure Network Access">
+        1. In Atlas dashboard, go to "Network Access"
+        2. Click "Add IP Address"
+        3. For development, you can allow access from anywhere (0.0.0.0/0)
+        
+        <Warning>
+        In production, restrict access to specific IP addresses for security.
+        </Warning>
+      </Step>
+      
+      <Step title="Create Database User">
+        1. Go to "Database Access"
+        2. Click "Add New Database User"
+        3. Create a user with read/write permissions
+        4. Save the username and password
+      </Step>
+      
+      <Step title="Get Connection String">
+        1. Click "Connect" on your cluster
+        2. Choose "Connect your application"
+        3. Copy the connection string
+        4. Replace `<password>` with your database user password
+        
+        Example:
+        ```
+        mongodb+srv://username:password@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Environment Configuration
+
+<Steps>
+  <Step title="Create .env File">
+    Create a `.env` file in the project root directory:
+    
+    ```bash
+    touch .env
+    ```
+  </Step>
+  
+  <Step title="Add Required Variables">
+    Add the following environment variables to your `.env` file:
+    
+    ```bash
+    # MongoDB Configuration
+    # For local MongoDB:
+    MONGO_URI=mongodb://localhost:27017
+    # For MongoDB Atlas:
+    # MONGO_URI=mongodb+srv://username:password@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
+    
+    # JWT Secret Key (REQUIRED - Change this!)
+    # Generate a secure random string for production
+    SECRET_KEY=your-super-secret-key-change-this-in-production
+    
+    # Token Expiration (in minutes)
+    # How long JWT tokens remain valid
+    TOKEN_EXPIRE=5
+    
+    # Short URL Base
+    # The base URL for your short links
+    # For local development:
+    SURL_BASE=http://127.0.0.1:8000
+    # For production:
+    # SURL_BASE=https://yourdomain.com
+    
+    # CORS Configuration (Optional)
+    # Comma-separated list of allowed origins
+    # Use * to allow all origins (not recommended for production)
+    ALLOWED_ORIGINS=*
+    # For production, specify exact origins:
+    # ALLOWED_ORIGINS=https://yourdomain.com,https://app.yourdomain.com
+    
+    # URL Blacklist (Optional)
+    # Comma-separated list of URL patterns to block
+    # Prevents creation of short URLs containing these strings
+    URL_BLACKLIST=
+    # Example:
+    # URL_BLACKLIST=spam.com,malicious.site,phishing.net
+    ```
+  </Step>
+  
+  <Step title="Generate Secure Secret Key">
+    For production, generate a cryptographically secure secret key:
+    
+    ```bash
+    python -c "import secrets; print(secrets.token_urlsafe(32))"
+    ```
+    
+    Copy the output and use it as your `SECRET_KEY` value.
+    
+    <Warning>
+    Never commit your `.env` file to version control! Add it to `.gitignore`.
+    </Warning>
+  </Step>
+</Steps>
+
+## Environment Variables Reference
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `MONGO_URI` | Yes | - | MongoDB connection string |
+| `SECRET_KEY` | Yes | - | JWT token signing key (must be secure) |
+| `TOKEN_EXPIRE` | No | `5` | Token expiration time in minutes |
+| `SURL_BASE` | Yes | - | Base URL for generated short links |
+| `ALLOWED_ORIGINS` | No | `*` | CORS allowed origins (comma-separated) |
+| `URL_BLACKLIST` | No | `""` | Blacklisted URL patterns (comma-separated) |
+
+## Start the Server
+
+<Steps>
+  <Step title="Basic Start">
+    Start the server with default settings:
+    
+    ```bash
+    uvicorn main:app --reload
+    ```
+    
+    The server will start on `http://127.0.0.1:8000`
+  </Step>
+  
+  <Step title="Custom Host and Port">
+    ```bash
+    uvicorn main:app --host 0.0.0.0 --port 8080 --reload
+    ```
+  </Step>
+  
+  <Step title="Production Mode">
+    For production, remove `--reload` and add workers:
+    
+    ```bash
+    uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4
+    ```
+  </Step>
+</Steps>
+
+## Verify Installation
+
+<Steps>
+  <Step title="Check Root Endpoint">
+    ```bash
+    curl http://127.0.0.1:8000/
+    ```
+    
+    **Expected Response:**
+    ```json
+    {
+      "message": "Welcome to URL Shortener"
+    }
+    ```
+  </Step>
+  
+  <Step title="Check Database Connection">
+    ```bash
+    curl http://127.0.0.1:8000/health
+    ```
+    
+    **Expected Response:**
+    ```json
+    {
+      "message": "Database is active"
+    }
+    ```
+    
+    <Note>
+    If this fails, check your MongoDB connection string and ensure MongoDB is running.
+    </Note>
+  </Step>
+  
+  <Step title="Access API Documentation">
+    Open your browser and visit:
+    
+    - **Swagger UI**: http://127.0.0.1:8000/docs
+    - **ReDoc**: http://127.0.0.1:8000/redoc
+    
+    You should see interactive API documentation.
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="ModuleNotFoundError: No module named 'fastapi'">
+    **Problem**: FastAPI or other dependencies not installed.
+    
+    **Solution**:
+    ```bash
+    pip install -r requirements.txt
+    ```
+    
+    If using a virtual environment, make sure it's activated first.
+  </Accordion>
+  
+  <Accordion title="Database connection failed">
+    **Problem**: Cannot connect to MongoDB.
+    
+    **Solutions**:
+    1. **Local MongoDB**: Ensure MongoDB is running
+       ```bash
+       sudo systemctl status mongodb  # Linux
+       brew services list  # macOS
+       ```
+    
+    2. **MongoDB Atlas**: 
+       - Check your connection string is correct
+       - Verify network access settings allow your IP
+       - Confirm database user credentials are correct
+    
+    3. **Check MONGO_URI format**:
+       ```bash
+       # Local:
+       MONGO_URI=mongodb://localhost:27017
+       
+       # Atlas:
+       MONGO_URI=mongodb+srv://user:pass@cluster.xxxxx.mongodb.net/
+       ```
+  </Accordion>
+  
+  <Accordion title="Token validation errors">
+    **Problem**: JWT token creation or validation failing.
+    
+    **Solution**: Ensure `SECRET_KEY` is set in your `.env` file:
+    ```bash
+    SECRET_KEY=your-secret-key-here
+    ```
+    
+    Generate a new one if needed:
+    ```bash
+    python -c "import secrets; print(secrets.token_urlsafe(32))"
+    ```
+  </Accordion>
+  
+  <Accordion title="Port already in use">
+    **Problem**: Port 8000 is already occupied.
+    
+    **Solution**: Use a different port:
+    ```bash
+    uvicorn main:app --port 8080 --reload
+    ```
+    
+    Or find and kill the process using port 8000:
+    ```bash
+    # Linux/macOS
+    lsof -ti:8000 | xargs kill -9
+    
+    # Windows
+    netstat -ano | findstr :8000
+    taskkill /PID <PID> /F
+    ```
+  </Accordion>
+  
+  <Accordion title="CORS errors in browser">
+    **Problem**: Cross-origin requests blocked.
+    
+    **Solution**: Update `ALLOWED_ORIGINS` in `.env`:
+    ```bash
+    # Allow all (development only)
+    ALLOWED_ORIGINS=*
+    
+    # Specific origins (production)
+    ALLOWED_ORIGINS=https://yourdomain.com,https://app.yourdomain.com
+    ```
+  </Accordion>
+  
+  <Accordion title="URL code validation fails">
+    **Problem**: Cannot create URL with certain codes.
+    
+    **Solution**: 
+    - URL codes must be 3-20 characters
+    - Only alphanumeric, hyphens, and underscores allowed
+    - Cannot use reserved keywords: `docs`, `redoc`, `create`, `login`, `delete`, `pause`, `resume`, `details`, `refresh_token`, `change_password`, `reset_hits`, `change_url`, `validate_token`, `health`
+    
+    Valid examples: `mylink`, `link-123`, `my_url_2024`
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart Guide" icon="rocket" href="/quickstart">
+    Follow the quickstart to create your first short URL
+  </Card>
+  
+  <Card title="API Reference" icon="book" href="/api-reference">
+    Explore all available endpoints and features
+  </Card>
+  
+  <Card title="Authentication" icon="key" href="/concepts/authentication">
+    Learn about JWT authentication and token management
+  </Card>
+  
+  <Card title="Deployment" icon="server" href="/deployment">
+    Deploy Short-URL to production
+  </Card>
+</CardGroup>
+
+<Tip>
+Join the community! Star the repository on [GitHub](https://github.com/tanmandal/Short-URL) and contribute to the project.
+</Tip>

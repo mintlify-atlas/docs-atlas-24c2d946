@@ -1,0 +1,457 @@
+---
+title: Environment Variables
+description: Complete reference for all environment variables used in the Short-URL API
+---
+
+## Overview
+
+The Short-URL API is configured entirely through environment variables. This approach ensures secure credential management and flexible deployment across different environments.
+
+<Note>
+All environment variables should be defined in a `.env` file for local development or configured in your hosting platform's environment settings for production.
+</Note>
+
+## Required Environment Variables
+
+These variables must be set for the API to function correctly.
+
+<ParamField path="MONGO_URI" type="string" required>
+  MongoDB connection string for database access
+  
+  **Source**: `main.py:16`
+  
+  **Format**: 
+  - Local: `mongodb://localhost:27017`
+  - Atlas: `mongodb+srv://username:password@cluster.mongodb.net/?retryWrites=true&w=majority`
+  - Replica Set: `mongodb://host1:27017,host2:27017,host3:27017/?replicaSet=myReplicaSet`
+  
+  **Example**:
+  ```bash
+  MONGO_URI=mongodb://localhost:27017
+  ```
+  
+  <Warning>
+  Never commit connection strings with credentials to version control. Use environment-specific configuration.
+  </Warning>
+</ParamField>
+
+<ParamField path="SECRET_KEY" type="string" required>
+  Secret key for JWT token signing and verification
+  
+  **Source**: `auth_utils.py:6`
+  
+  **Requirements**:
+  - Minimum 32 characters recommended
+  - Use cryptographically secure random string
+  - Keep secret and rotate periodically
+  
+  **Generate a secure key**:
+  ```bash
+  # Using Python
+  python -c "import secrets; print(secrets.token_urlsafe(32))"
+  
+  # Using OpenSSL
+  openssl rand -hex 32
+  ```
+  
+  **Example**:
+  ```bash
+  SECRET_KEY=your-super-secret-key-min-32-characters-long-abc123xyz
+  ```
+  
+  <Warning>
+  Changing the SECRET_KEY will invalidate all existing JWT tokens. Users will need to re-authenticate.
+  </Warning>
+</ParamField>
+
+<ParamField path="SURL_BASE" type="string" required>
+  Base URL for generated short links
+  
+  **Source**: `main.py:18`
+  
+  **Usage**: Used in the `/create` endpoint response to construct the full short URL
+  
+  **Format**: `https://your-domain.com` (no trailing slash)
+  
+  **Example**:
+  ```bash
+  SURL_BASE=https://short.example.com
+  ```
+  
+  **Response format**:
+  ```json
+  {
+    "message": "URL created",
+    "short_url": "https://short.example.com/abc123"
+  }
+  ```
+  
+  <Tip>
+  Ensure SURL_BASE matches your actual deployment domain. Mismatched URLs will confuse users.
+  </Tip>
+</ParamField>
+
+## Optional Environment Variables
+
+These variables have default values but can be customized for your deployment.
+
+<ParamField path="ALLOWED_ORIGINS" type="string" default="*">
+  Comma-separated list of allowed CORS origins
+  
+  **Source**: `main.py:37`
+  
+  **Default**: `*` (allow all origins)
+  
+  **Format**: Comma-separated URLs without spaces
+  
+  **Development**:
+  ```bash
+  ALLOWED_ORIGINS=*
+  ```
+  
+  **Production**:
+  ```bash
+  ALLOWED_ORIGINS=https://example.com,https://app.example.com,https://admin.example.com
+  ```
+  
+  <Warning>
+  Never use `*` in production. Always specify exact origins to prevent unauthorized cross-origin requests.
+  </Warning>
+</ParamField>
+
+<ParamField path="TOKEN_EXPIRE" type="integer" default="5">
+  JWT token expiration time in minutes
+  
+  **Source**: `auth_utils.py:8`
+  
+  **Default**: `5` minutes
+  
+  **Type**: Integer (minutes)
+  
+  **Example**:
+  ```bash
+  # 30 minute expiration
+  TOKEN_EXPIRE=30
+  
+  # 2 hour expiration
+  TOKEN_EXPIRE=120
+  
+  # 24 hour expiration
+  TOKEN_EXPIRE=1440
+  ```
+  
+  **Security considerations**:
+  - Shorter expiration = more secure but requires frequent re-authentication
+  - Longer expiration = better UX but higher security risk if token is compromised
+  - Use `/refresh_token` endpoint to obtain new tokens without re-entering password
+  
+  <Tip>
+  For production APIs, 15-60 minutes is a good balance between security and user experience.
+  </Tip>
+</ParamField>
+
+<ParamField path="URL_BLACKLIST" type="string" default="" optional>
+  Comma-separated list of blacklisted URL patterns to prevent malicious short links
+  
+  **Source**: `main.py:17`
+  
+  **Default**: Empty (no blacklist)
+  
+  **Format**: Comma-separated domain fragments
+  
+  **Example**:
+  ```bash
+  URL_BLACKLIST=malware.com,phishing.net,spam.org,example.scam
+  ```
+  
+  **Behavior**: If any blacklist pattern is found in the submitted URL, creation fails with:
+  ```json
+  {
+    "detail": "URL Blacklisted"
+  }
+  ```
+  
+  **Implementation**: See `main.py:78` and `helper.py:23-27`
+  
+  <Note>
+  The blacklist uses substring matching. Adding "badsite.com" will block "https://badsite.com" and "https://subdomain.badsite.com".
+  </Note>
+</ParamField>
+
+## Environment Variables by Component
+
+### Authentication (`auth_utils.py`)
+
+| Variable | Type | Default | Required | Description |
+|----------|------|---------|----------|-------------|
+| `SECRET_KEY` | string | - | Yes | JWT signing secret |
+| `TOKEN_EXPIRE` | integer | `5` | No | Token expiration (minutes) |
+
+**Algorithm**: Hardcoded to `HS256` (see `auth_utils.py:7`)
+
+**Password Hashing**: Uses `pbkdf2_sha256` scheme (see `auth_utils.py:10`)
+
+### Application (`main.py`)
+
+| Variable | Type | Default | Required | Description |
+|----------|------|---------|----------|-------------|
+| `MONGO_URI` | string | - | Yes | MongoDB connection string |
+| `SURL_BASE` | string | - | Yes | Base URL for short links |
+| `ALLOWED_ORIGINS` | string | `*` | No | CORS allowed origins |
+| `URL_BLACKLIST` | string | `` | No | Blacklisted URL patterns |
+
+## Example .env Files
+
+### Development Environment
+
+```bash .env.development
+# Database
+MONGO_URI=mongodb://localhost:27017
+
+# Authentication
+SECRET_KEY=dev-secret-key-change-in-production-min-32-chars
+TOKEN_EXPIRE=60
+
+# Application
+SURL_BASE=http://localhost:8000
+ALLOWED_ORIGINS=*
+URL_BLACKLIST=
+```
+
+<Warning>
+Development keys should never be used in production. Always generate new secure keys for each environment.
+</Warning>
+
+### Production Environment
+
+```bash .env.production
+# Database
+MONGO_URI=mongodb+srv://prod_user:STRONG_PASSWORD@cluster.mongodb.net/?retryWrites=true&w=majority
+
+# Authentication
+SECRET_KEY=CRYPTOGRAPHICALLY_SECURE_RANDOM_STRING_MIN_32_CHARACTERS_LONG
+TOKEN_EXPIRE=15
+
+# Application
+SURL_BASE=https://short.example.com
+ALLOWED_ORIGINS=https://example.com,https://app.example.com
+URL_BLACKLIST=malware.com,phishing.net,spam.org,scam.xyz
+```
+
+<Tip>
+Use a secret management service like AWS Secrets Manager, Azure Key Vault, or HashiCorp Vault for production secrets.
+</Tip>
+
+### Testing Environment
+
+```bash .env.test
+# Database
+MONGO_URI=mongodb://localhost:27017
+
+# Authentication
+SECRET_KEY=test-secret-key-for-automated-testing-only
+TOKEN_EXPIRE=5
+
+# Application
+SURL_BASE=http://localhost:8000
+ALLOWED_ORIGINS=*
+URL_BLACKLIST=test-blocked.com
+```
+
+## Loading Environment Variables
+
+### Local Development
+
+Use `python-dotenv` to load variables from `.env` file:
+
+```bash
+pip install python-dotenv
+```
+
+Add to your startup script:
+
+```python startup.py
+from dotenv import load_dotenv
+import os
+
+load_dotenv()  # Load .env file
+
+# Now environment variables are available
+print(os.getenv("MONGO_URI"))
+```
+
+### Docker
+
+Pass environment variables in `docker-compose.yml`:
+
+```yaml docker-compose.yml
+version: '3.8'
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+      - SECRET_KEY=${SECRET_KEY}
+      - SURL_BASE=http://localhost:8000
+      - ALLOWED_ORIGINS=*
+      - TOKEN_EXPIRE=30
+    env_file:
+      - .env
+```
+
+### Cloud Platforms
+
+<AccordionGroup>
+<Accordion title="AWS Elastic Beanstalk">
+  Set environment variables in the EB console or using `.ebextensions`:
+  
+  ```bash
+  eb setenv MONGO_URI="mongodb+srv://..." SECRET_KEY="..." SURL_BASE="https://api.example.com"
+  ```
+</Accordion>
+
+<Accordion title="Heroku">
+  Use Heroku CLI or dashboard:
+  
+  ```bash
+  heroku config:set MONGO_URI="mongodb+srv://..."
+  heroku config:set SECRET_KEY="..."
+  heroku config:set SURL_BASE="https://yourapp.herokuapp.com"
+  ```
+</Accordion>
+
+<Accordion title="Google Cloud Run">
+  Configure in `gcloud` command or Cloud Console:
+  
+  ```bash
+  gcloud run deploy shorturl-api \
+    --set-env-vars MONGO_URI="mongodb+srv://...",SECRET_KEY="...",SURL_BASE="https://..."
+  ```
+</Accordion>
+
+<Accordion title="Azure App Service">
+  Set in Application Settings:
+  
+  ```bash
+  az webapp config appsettings set --resource-group myRG --name myApp \
+    --settings MONGO_URI="mongodb+srv://..." SECRET_KEY="..." SURL_BASE="https://..."
+  ```
+</Accordion>
+
+<Accordion title="Kubernetes">
+  Use ConfigMap and Secrets:
+  
+  ```yaml
+  apiVersion: v1
+  kind: Secret
+  metadata:
+    name: shorturl-secrets
+  type: Opaque
+  stringData:
+    MONGO_URI: "mongodb+srv://..."
+    SECRET_KEY: "..."
+  ---
+  apiVersion: v1
+  kind: ConfigMap
+  metadata:
+    name: shorturl-config
+  data:
+    SURL_BASE: "https://short.example.com"
+    ALLOWED_ORIGINS: "https://example.com"
+    TOKEN_EXPIRE: "15"
+  ```
+</Accordion>
+</AccordionGroup>
+
+## Security Best Practices
+
+### 1. Never Commit Secrets
+
+Add `.env` to `.gitignore`:
+
+```bash .gitignore
+.env
+.env.local
+.env.*.local
+.env.production
+```
+
+### 2. Use Different Keys Per Environment
+
+- Development: Short, easy-to-remember keys
+- Staging: Production-like secure keys
+- Production: Cryptographically secure random keys
+
+### 3. Rotate Secrets Regularly
+
+- Rotate `SECRET_KEY` every 90 days
+- Update `MONGO_URI` credentials quarterly
+- Monitor for unauthorized access
+
+### 4. Validate Environment Variables
+
+Add startup validation:
+
+```python
+import os
+import sys
+
+required_vars = ["MONGO_URI", "SECRET_KEY", "SURL_BASE"]
+missing = [var for var in required_vars if not os.getenv(var)]
+
+if missing:
+    print(f"Error: Missing required environment variables: {', '.join(missing)}")
+    sys.exit(1)
+```
+
+### 5. Use Secret Management Services
+
+For production, use:
+
+- **AWS Secrets Manager**: Automatic rotation, audit logs
+- **Azure Key Vault**: Integration with Azure services
+- **Google Secret Manager**: Cloud-native secret storage
+- **HashiCorp Vault**: Self-hosted, enterprise-grade
+
+<Tip>
+Secret management services provide encryption at rest, access logs, automatic rotation, and fine-grained access control.
+</Tip>
+
+## Troubleshooting
+
+### Variable Not Loading
+
+```python
+import os
+print("MONGO_URI:", os.getenv("MONGO_URI"))  # Debug output
+```
+
+If `None`, check:
+1. `.env` file exists in correct directory
+2. Variable name spelling (case-sensitive)
+3. `python-dotenv` is installed and loaded
+4. No spaces around `=` in `.env` file
+
+### MongoDB Connection Fails
+
+- Verify `MONGO_URI` format
+- Check network connectivity
+- Verify credentials
+- Check IP whitelist (MongoDB Atlas)
+- Test connection: `python -c "from pymongo import MongoClient; MongoClient(os.getenv('MONGO_URI')).admin.command('ping')"`
+
+### CORS Errors
+
+- Ensure `ALLOWED_ORIGINS` includes the requesting domain
+- Use exact protocol (`https://` vs `http://`)
+- No trailing slashes in origin URLs
+- Check browser console for specific CORS error
+
+### Invalid Tokens
+
+- Verify `SECRET_KEY` hasn't changed
+- Check `TOKEN_EXPIRE` setting
+- Ensure server time is synchronized (JWT uses timestamps)
+- Use `/refresh_token` to get new token
