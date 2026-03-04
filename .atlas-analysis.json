@@ -1,0 +1,106 @@
+{
+  "projectType": "api-service",
+  "projectName": "Short-URL",
+  "projectDescription": "A powerful, token-based URL shortener and management API built with FastAPI",
+  "theme": "aspen",
+  "primaryColor": "#0066FF",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/authentication",
+              "concepts/url-management"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/configuration",
+              "deployment/environment-variables"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/overview"
+            ]
+          },
+          {
+            "group": "Public Endpoints",
+            "pages": [
+              "api-reference/public/create-url",
+              "api-reference/public/login",
+              "api-reference/public/redirect",
+              "api-reference/public/health"
+            ]
+          },
+          {
+            "group": "Protected Endpoints",
+            "pages": [
+              "api-reference/protected/change-password",
+              "api-reference/protected/delete-url",
+              "api-reference/protected/pause-url",
+              "api-reference/protected/resume-url",
+              "api-reference/protected/reset-hits",
+              "api-reference/protected/change-url",
+              "api-reference/protected/get-details",
+              "api-reference/protected/validate-token",
+              "api-reference/protected/refresh-token"
+            ]
+          },
+          {
+            "group": "Data Models",
+            "pages": [
+              "api-reference/models/url-entry",
+              "api-reference/models/login-entry",
+              "api-reference/models/reset-entry"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Token-based authentication with JWT",
+    "Password-protected short URLs",
+    "URL management (pause, resume, delete)",
+    "Hit counter tracking",
+    "MongoDB database integration",
+    "CORS support",
+    "URL validation and blacklisting"
+  ],
+  "publicApiSurface": [
+    "POST /create - Create short URL",
+    "POST /login - Authenticate and get token",
+    "GET /{url_code} - Redirect to long URL",
+    "GET /health - Health check",
+    "POST /change_password - Change URL password",
+    "DELETE /delete - Delete URL",
+    "PATCH /pause - Pause URL",
+    "PATCH /resume - Resume URL",
+    "PATCH /reset_hits - Reset hit counter",
+    "PATCH /change_url - Change destination URL",
+    "GET /details - Get URL details",
+    "GET /validate_token - Validate token",
+    "GET /refresh_token - Refresh access token"
+  ]
+}
